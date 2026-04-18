@@ -31,6 +31,10 @@ export async function GET(req: NextRequest) {
     const dangerousCount = apps.filter(a => a.dangerLevel === 'dangerous').length;
     const moderateCount = apps.filter(a => a.dangerLevel === 'moderate').length;
 
+    // Compute security score (0-100, higher is safer)
+    const dangerWeight = dangerousCount * 25 + moderateCount * 10;
+    const securityScore = Math.max(0, Math.min(100, 100 - dangerWeight));
+
     return Response.json({
       apps,
       stats: {
@@ -42,6 +46,7 @@ export async function GET(req: NextRequest) {
         dangerousApps: dangerousCount,
         moderateApps: moderateCount,
         safeApps: apps.length - dangerousCount - moderateCount,
+        securityScore,
       },
     });
   } catch (error: any) {
@@ -120,6 +125,62 @@ export async function PUT(req: NextRequest) {
     return Response.json({ error: 'Invalid action' }, { status: 400 });
   } catch (error: any) {
     console.error('Apps PUT error:', error);
+    return Response.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}
+
+// DELETE /api/apps — Bulk kill dangerous/moderate apps
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = getAuthFromRequest(req);
+    if (!auth) return unauthorizedResponse();
+
+    await connectDB();
+
+    const { searchParams } = new URL(req.url);
+    const level = searchParams.get('level') || 'dangerous'; // 'dangerous', 'moderate', 'all-threats'
+
+    const query: any = { userId: auth.userId, isRunning: true };
+    if (level === 'dangerous') {
+      query.dangerLevel = 'dangerous';
+    } else if (level === 'moderate') {
+      query.dangerLevel = { $in: ['dangerous', 'moderate'] };
+    } else if (level === 'all-threats') {
+      query.dangerLevel = { $in: ['dangerous', 'moderate'] };
+    }
+
+    // Get apps before killing to compute freed resources
+    const appsToKill = await AppInfo.find(query).lean();
+
+    const totalMemoryFreed = appsToKill.reduce((acc, a) => acc + a.memoryUsage, 0);
+    const totalCpuFreed = appsToKill.reduce((acc, a) => acc + a.cpuUsage, 0);
+    const totalBatteryFreed = appsToKill.reduce((acc, a) => acc + (a.batteryDrain || 0), 0);
+
+    // Kill all matched apps
+    await AppInfo.updateMany(query, {
+      isRunning: false,
+      $inc: { timesKilled: 1 },
+    });
+
+    return Response.json({
+      message: `${appsToKill.length} apps killed`,
+      appsKilled: appsToKill.map(a => ({
+        appName: a.appName,
+        packageName: a.packageName,
+        memoryFreed: a.memoryUsage,
+        cpuFreed: a.cpuUsage,
+        batteryFreed: a.batteryDrain || 0,
+        dangerLevel: a.dangerLevel,
+      })),
+      totalFreed: {
+        memory: Math.round(totalMemoryFreed),
+        cpu: Math.round(totalCpuFreed * 10) / 10,
+        battery: Math.round(totalBatteryFreed),
+        appsCount: appsToKill.length,
+      },
+    });
+  } catch (error: any) {
+    console.error('Apps DELETE error:', error);
     return Response.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

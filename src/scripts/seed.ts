@@ -10,7 +10,10 @@ import {
   MediaMetadata,
   OptimizationAction,
   Photo,
-  UserPreference
+  UserPreference,
+  BatteryHealth,
+  DeviceDiagnostic,
+  DownloadTask
 } from '../models';
 
 dotenv.config({ path: path.join(process.cwd(), '.env.local') });
@@ -45,6 +48,9 @@ async function seed() {
       OptimizationAction.deleteMany({}),
       Photo.deleteMany({}),
       UserPreference.deleteMany({}),
+      BatteryHealth.deleteMany({}),
+      DeviceDiagnostic.deleteMany({}),
+      DownloadTask.deleteMany({}),
     ]);
 
     // 2. Create Demo User
@@ -139,6 +145,53 @@ async function seed() {
         duration: 180,
         fileSize: 5000000
     });
+
+    // 8. Create Battery Health History
+    console.log('🔋 Creating battery health data...');
+    const batteryRecords = [];
+    for (let i = 0; i < 15; i++) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      batteryRecords.push({
+        userId: user._id,
+        batteryLevel: 20 + Math.floor(Math.random() * 80),
+        batteryHealth: i < 5 ? 'good' : i < 12 ? 'fair' : 'poor',
+        cycleCount: 300 + i * 15,
+        temperature: 25 + Math.random() * 12,
+        voltage: 3.5 + Math.random() * 0.8,
+        estimatedLifespanMonths: Math.max(6, 36 - i),
+        chargingSpeed: ['slow', 'normal', 'fast', 'rapid'][Math.floor(Math.random() * 4)] as any,
+        lastFullCharge: date,
+        degradationPercent: 5 + i * 1.5,
+        capacityMah: 5000 - i * 50,
+        designCapacityMah: 5000,
+        chargingWatts: [5, 10, 18, 25, 33][Math.floor(Math.random() * 5)],
+        isCharging: Math.random() > 0.7,
+        powerSource: 'battery' as const,
+        screenOnTime: Math.floor(Math.random() * 480),
+        estimatedTimeRemaining: Math.floor(Math.random() * 600),
+        timestamp: date,
+      });
+    }
+    await BatteryHealth.insertMany(batteryRecords);
+
+    // 9. Create Device Diagnostics
+    console.log('🔍 Creating device diagnostics...');
+    const diagnostics = [
+      { componentType: 'cpu', componentName: 'Snapdragon 8 Gen 2', status: 'healthy', healthPercent: 95, description: 'CPU operating within normal parameters', details: { model: 'Snapdragon 8 Gen 2', temperature: 38, usage: 32 }, recommendations: [] },
+      { componentType: 'ram', componentName: '8GB LPDDR5X', status: 'healthy', healthPercent: 88, description: 'RAM usage is moderate', details: { model: 'LPDDR5X', usage: 62 }, recommendations: ['Close unused apps to free up memory'] },
+      { componentType: 'battery', componentName: 'Li-Po 5000mAh', status: 'warning', healthPercent: 72, description: 'Battery showing signs of degradation', details: { model: 'Li-Po', temperature: 31 }, recommendations: ['Avoid charging overnight', 'Keep battery between 20-80%'] },
+      { componentType: 'storage', componentName: '256GB UFS 4.0', status: 'healthy', healthPercent: 92, description: 'Storage health is good', details: { model: 'UFS 4.0', usage: 37 }, recommendations: [] },
+      { componentType: 'screen', componentName: '6.7" AMOLED 120Hz', status: 'healthy', healthPercent: 98, description: 'Display functioning normally', details: { model: 'AMOLED' }, recommendations: [] },
+      { componentType: 'camera', componentName: '50MP Main + 12MP Ultra', status: 'healthy', healthPercent: 100, description: 'Camera modules working perfectly', details: { model: '50MP IMX890' }, recommendations: [] },
+      { componentType: 'speaker', componentName: 'Dual Stereo Speakers', status: 'healthy', healthPercent: 96, description: 'Audio output normal', details: { model: 'Stereo' }, recommendations: [] },
+      { componentType: 'wifi', componentName: 'Wi-Fi 6E', status: 'healthy', healthPercent: 90, description: 'WiFi connection stable', details: { model: 'Wi-Fi 6E' }, recommendations: [] },
+      { componentType: 'bluetooth', componentName: 'Bluetooth 5.3', status: 'healthy', healthPercent: 100, description: 'Bluetooth working normally', details: { model: 'BT 5.3' }, recommendations: [] },
+      { componentType: 'gps', componentName: 'Dual-band GPS', status: 'healthy', healthPercent: 94, description: 'GPS accuracy is good', details: { model: 'L1+L5' }, recommendations: [] },
+      { componentType: 'software', componentName: 'Android 14', status: 'warning', healthPercent: 78, description: 'Software update available', details: { version: 'Android 14', errors: 3, lastError: 'Background process crash in com.ads.worker' }, recommendations: ['Update to latest security patch', 'Clear system cache'] },
+      { componentType: 'sensors', componentName: 'Accelerometer + Gyro', status: 'healthy', healthPercent: 100, description: 'All sensors calibrated', details: { model: 'IMU' }, recommendations: [] },
+    ];
+    await DeviceDiagnostic.insertMany(diagnostics.map(d => ({ ...d, userId: user._id, lastChecked: new Date() })));
 
     console.log('✅ Seeding complete! Database is now fully initialized.');
     process.exit(0);

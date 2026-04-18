@@ -6,6 +6,10 @@ import MediaMetadata from './MediaMetadata';
 import OptimizationAction from './OptimizationAction';
 import Photo from './Photo';
 import UserPreference from './UserPreference';
+import BatteryHealth from './BatteryHealth';
+import DeviceDiagnostic from './DeviceDiagnostic';
+import DownloadTask from './DownloadTask';
+import DeepClean from './DeepClean';
 
 export {
   User,
@@ -16,6 +20,10 @@ export {
   OptimizationAction,
   Photo,
   UserPreference,
+  BatteryHealth,
+  DeviceDiagnostic,
+  DownloadTask,
+  DeepClean,
 };
 
 const models = {
@@ -27,6 +35,10 @@ const models = {
   OptimizationAction,
   Photo,
   UserPreference,
+  BatteryHealth,
+  DeviceDiagnostic,
+  DownloadTask,
+  DeepClean,
 };
 
 export default models;
