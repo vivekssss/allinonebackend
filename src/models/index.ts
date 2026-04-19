@@ -10,6 +10,8 @@ import BatteryHealth from './BatteryHealth';
 import DeviceDiagnostic from './DeviceDiagnostic';
 import DownloadTask from './DownloadTask';
 import DeepClean from './DeepClean';
+import Artist from './Artist';
+import Song from './Song';
 
 export {
   User,
@@ -24,6 +26,8 @@ export {
   DeviceDiagnostic,
   DownloadTask,
   DeepClean,
+  Artist,
+  Song,
 };
 
 const models = {
@@ -39,6 +43,8 @@ const models = {
   DeviceDiagnostic,
   DownloadTask,
   DeepClean,
+  Artist,
+  Song,
 };
 
 export default models;

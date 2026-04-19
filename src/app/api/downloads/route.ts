@@ -13,32 +13,43 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
 
-    if (!body.url) {
-      return Response.json({ error: 'url is required' }, { status: 400 });
+    // 🎥 YouTube Logic
+    const url = body.url || '';
+    const isYouTube = url.includes('youtube.com') || url.includes('youtu.be');
+    let fileType = body.fileType || 'other';
+    let meta = {
+      title: body.title || 'Download',
+      thumbnail: body.thumbnail || '',
+      duration: body.duration || 0,
+      fileSize: body.fileSize || 0,
+    };
+
+    if (isYouTube) {
+      try {
+        const { YTSearcher } = require('ytdlp-nodejs'); // Dynamic import for safety
+        const videoInfo = await new YTSearcher().getVideoInfo(body.url);
+        if (videoInfo) {
+          meta.title = videoInfo.title || meta.title;
+          meta.thumbnail = videoInfo.thumbnail || meta.thumbnail;
+          meta.duration = videoInfo.duration || meta.duration;
+          fileType = 'video';
+        }
+      } catch (err) {
+        console.warn('YouTube Metadata Fetch Failed:', err);
+      }
     }
-
-    // Detect file type from URL
-    const url = body.url.toLowerCase();
-    let fileType: 'audio' | 'video' | 'other' = 'other';
-    if (url.match(/\.(mp3|wav|aac|flac|ogg|m4a|wma)(\?|$)/i)) fileType = 'audio';
-    else if (url.match(/\.(mp4|mkv|avi|mov|webm|flv|wmv|3gp)(\?|$)/i)) fileType = 'video';
-    else if (body.fileType) fileType = body.fileType;
-
-    // Extract filename from URL
-    const urlPath = new URL(body.url).pathname;
-    const filename = body.filename || urlPath.split('/').pop() || 'download';
 
     const task = await DownloadTask.create({
       userId: auth.userId,
       url: body.url,
-      title: body.title || filename.replace(/\.[^/.]+$/, ''),
-      filename,
+      title: meta.title,
+      filename: meta.title.replace(/[^a-z0-9]/gi, '_').toLowerCase() + (fileType === 'audio' ? '.mp3' : '.mp4'),
       fileType,
-      fileSize: body.fileSize || 0,
+      fileSize: meta.fileSize,
       status: 'queued',
       progress: 0,
-      thumbnail: body.thumbnail || '',
-      duration: body.duration || 0,
+      thumbnail: meta.thumbnail,
+      duration: meta.duration,
     });
 
     return Response.json({ message: 'Download queued', task }, { status: 201 });

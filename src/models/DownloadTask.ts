@@ -13,6 +13,7 @@ export interface IDownloadTask extends Document {
   thumbnail: string;
   duration: number;
   errorMessage: string;
+  metadata?: any;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -44,6 +45,7 @@ const DownloadTaskSchema = new Schema<IDownloadTask>(
     thumbnail: { type: String, default: '' },
     duration: { type: Number, default: 0 },
     errorMessage: { type: String, default: '' },
+    metadata: { type: Schema.Types.Mixed, default: {} },
   },
   { timestamps: true }
 );
